@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Untuk Ila Ntut - Buket Lily Pink 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Playfair+Display:ital,wght@0,600;1,500;1,600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #06060b;
+      font-family: 'Inter', sans-serif;
+      color: #fff;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+    #canvas-container:active { cursor: grabbing; }
+    .serif-title {
+      font-family: 'Playfair Display', Georgia, serif;
+      text-shadow: 0 2px 18px rgba(244, 114, 182, 0.45);
+    }
+    .ui-fade {
+      transition: opacity 1.1s ease, transform 1.1s ease;
+    }
+    .btn-glass {
+      background: rgba(17, 17, 27, 0.65);
+      border: 1px solid rgba(244, 114, 182, 0.28);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: all 0.2s ease;
+    }
+    .btn-glass:hover {
+      background: rgba(244, 114, 182, 0.22);
+      border-color: rgba(244, 114, 182, 0.55);
+      transform: translateY(-1px);
+    }
+    .btn-glass:active { transform: scale(0.96); }
+  </style>
+</head>
+<body>
+  <!-- Container WebGL 3D -->
+  <div id="canvas-container"></div>
+
+  <!-- Header Ucapan di Bagian Atas -->
+  <div id="message-box" class="ui-fade pointer-events-none fixed top-0 left-0 right-0 z-10 flex flex-col items-center pt-7 sm:pt-9 px-4 opacity-0 -translate-y-2 text-center">
+    <h1 class="serif-title italic text-3xl sm:text-5xl font-semibold bg-gradient-to-r from-pink-100 via-pink-300 to-rose-200 bg-clip-text text-transparent">
+      Untuk Ila Ntut
+    </h1>
+  </div>
+
+  <!-- Hint Klik Amplop -->
+  <div id="hint-box" class="transition-all duration-300 ease-out pointer-events-none fixed bottom-20 left-0 right-0 z-10 flex justify-center px-4 opacity-100">
+    <span class="text-xs tracking-widest uppercase text-pink-200/75 bg-black/35 px-4 py-1.5 rounded-full border border-pink-300/20 backdrop-blur-sm">
+      Ketuk amplop untuk membuka
+    </span>
+  </div>
+
+  <!-- Tombol Kontrol di Bagian Bawah -->
+  <div class="fixed bottom-5 left-0 right-0 z-20 flex items-center justify-center gap-3 px-4">
+    <button id="btn-replay" class="btn-glass rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-pink-100 flex items-center gap-2 shadow-lg">
+      <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>
+      </svg>
+      Ulangi Animasi
+    </button>
+    <button id="btn-pause" class="btn-glass rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-pink-100 flex items-center gap-2 shadow-lg min-w-[92px] justify-center">
+      <svg id="icon-pause" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>
+      </svg>
+      <span id="label-pause">Pause</span>
+    </button>
+  </div>
+
+  <!-- Import Map Three.js ES Modules -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const TAU = Math.PI * 2;
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+
+    // --- SETUP SCENE, CAMERA, RENDERER ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x06060b);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.35, 9.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.enablePan = false;
+    controls.minDistance = 4.2;
+    controls.maxDistance = 16;
+    controls.target.set(0, -0.1, 0);
+    controls.autoRotate = false;
+    controls.autoRotateSpeed = 0.9;
+
+    // --- GROUPS ---
+    const starGroup = new THREE.Group();
+    const envGroup = new THREE.Group();
+    const bouquetGroup = new THREE.Group();
+    const butterflyGroup = new THREE.Group();
+    scene.add(starGroup, envGroup, bouquetGroup, butterflyGroup);
+
+    // --- 1. BINTANG LATAR (AMBIENT STARS) ---
+    function createAmbientStars() {
+      const count = 420;
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const sz = new Float32Array(count);
+      const phase = new Float32Array(count);
+      const palette = [
+        new THREE.Color(0xffffff),
+        new THREE.Color(0xfbcfe8),
+        new THREE.Color(0xe0f2fe),
+        new THREE.Color(0xf5d0fe)
+      ];
+      for (let i = 0; i < count; i++) {
+        const r = 10 + Math.random() * 20;
+        const theta = Math.random() * TAU;
+        const phi = Math.acos(2 * Math.random() - 1);
+        pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        pos[i * 3 + 1] = r * Math.cos(phi);
+        pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        const c = palette[Math.floor(Math.random() * palette.length)];
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+        sz[i] = 1.2 + Math.random() * 2.2;
+        phase[i] = Math.random() * TAU;
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+      g.setAttribute('aSize', new THREE.BufferAttribute(sz, 1));
+      g.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+
+      const m = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uPixelRatio: { value: dpr } },
+        vertexShader: `
+          attribute vec3 aColor;
+          attribute float aSize;
+          attribute float aPhase;
+          uniform float uTime;
+          uniform float uPixelRatio;
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            vColor = aColor;
+            vAlpha = 0.25 + 0.55 * (0.5 + 0.5 * sin(uTime * 1.4 + aPhase));
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = clamp(aSize * uPixelRatio * (18.0 / max(-mvPos.z, 1.0)), 1.0, 4.0);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            float d = length(gl_PointCoord - vec2(0.5));
+            if (d > 0.5) discard;
+            float a = smoothstep(0.5, 0.05, d) * vAlpha;
+            gl_FragColor = vec4(vColor, a);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.NormalBlending
+      });
+      const pts = new THREE.Points(g, m);
+      starGroup.add(pts);
+      return m;
+    }
+    const starMat = createAmbientStars();
+
+    // --- 2. AMPLOP ABU-ABU KEPERAKAN + SEGEL HATI PINK-UNGU ---
+    function createEnvelopeSystem() {
+      const pos = [], col = [], sz = [], zone = [], seed = [];
+      const tmp = new THREE.Color();
+      const cBase = new THREE.Color(0x9ca3af);
+      const cDark = new THREE.Color(0x4b5563);
+      const cEdge = new THREE.Color(0xd1d5db);
+      const cHeart1 = new THREE.Color(0xf472b6);
+      const cHeart2 = new THREE.Color(0xc084fc);
+
+      const W = 3.2, H = 2.05;
+      const nx = 68, ny = 44;
+
+      // Badan amplop (zone 0)
+      for (let i = 0; i <= nx; i++) {
+        for (let j = 0; j <= ny; j++) {
+          const u = (i / nx) * 2 - 1;
+          const v = (j / ny) * 2 - 1;
+          const x = u * (W / 2);
+          const y = v * (H / 2) - 0.1;
+          const z = -0.02 + Math.abs(u) * 0.02;
+
+          const isBorder = Math.abs(u) > 0.96 || Math.abs(v) > 0.95;
+          const isBottomFold = Math.abs(v + 1 - Math.abs(u) * 1.1) < 0.05 && v < 0.15;
+          if (isBorder || isBottomFold) tmp.copy(cEdge);
+          else if (v < 0.1 - Math.abs(u) * 0.9) tmp.copy(cBase).lerp(cDark, 0.35);
+          else tmp.copy(cBase).lerp(cDark, 0.65);
+
+          pos.push(x, y, z);
+          col.push(tmp.r, tmp.g, tmp.b);
+          sz.push(isBorder ? 2.4 : 2.1);
+          zone.push(0.0);
+          seed.push(Math.random());
+        }
+      }
+
+      // Tutup segitiga atas (zone 1)
+      for (let i = 0; i <= 54; i++) {
+        const u = (i / 54) * 2 - 1;
+        for (let j = 0; j <= 26; j++) {
+          const s = j / 26;
+          const topY = H / 2 - 0.1;
+          const tipY = -0.22;
+          const y = lerp(tipY, topY, s);
+          const x = u * (W / 2) * s;
+          const z = 0.03;
+          const isEdge = Math.abs(u) > 0.94 || s > 0.95;
+          tmp.copy(isEdge ? cEdge : cBase).lerp(cDark, isEdge ? 0.05 : 0.25);
+          pos.push(x, y, z);
+          col.push(tmp.r, tmp.g, tmp.b);
+          sz.push(isEdge ? 2.4 : 2.1);
+          zone.push(1.0);
+          seed.push(Math.random());
+        }
+      }
+
+      // Segel hati pink-ungu (zone 2)
+      for (let i = 0; i < 420; i++) {
+        const t = Math.random() * TAU;
+        const r = Math.sqrt(Math.random());
+        const hx = 16 * Math.pow(Math.sin(t), 3);
+        const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+        const x = hx * 0.022 * r;
+        const y = hy * 0.022 * r - 0.2;
+        const z = 0.08 + (1 - r) * 0.03;
+        tmp.copy(cHeart1).lerp(cHeart2, (hx + 16) / 32);
+        pos.push(x, y, z);
+        col.push(tmp.r, tmp.g, tmp.b);
+        sz.push(2.6 + (1 - r) * 1.1);
+        zone.push(2.0);
+        seed.push(Math.random());
+      }
+
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      g.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array(col), 3));
+      g.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(sz), 1));
+      g.setAttribute('aZone', new THREE.BufferAttribute(new Float32Array(zone), 1));
+      g.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(seed), 1));
+
+      const m = new THREE.ShaderMaterial({
+        uniforms: {
+          uPixelRatio: { value: dpr },
+          uOpen: { value: 0 },
+          uFade: { value: 1 },
+          uDissolve: { value: 0 },
+          uTime: { value: 0 }
+        },
+        vertexShader: `
+          attribute vec3 aColor;
+          attribute float aSize;
+          attribute float aZone;
+          attribute float aSeed;
+          uniform float uPixelRatio;
+          uniform float uOpen;
+          uniform float uFade;
+          uniform float uDissolve;
+          uniform float uTime;
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            vec3 p = position;
+            float alpha = uFade;
+            vColor = aColor;
+
+            if (aZone > 0.5 && aZone < 1.5) {
+              // Putar tutup amplop ke atas
+              float hingeY = 0.925;
+              float angle = uOpen * 2.55;
+              float dy = p.y - hingeY;
+              float dz = p.z - 0.03;
+              p.y = hingeY + dy * cos(angle) - dz * sin(angle);
+              p.z = 0.03 + dy * sin(angle) + dz * cos(angle);
+            } else if (aZone > 1.5) {
+              // Denyut segel hati lalu pecah saat dibuka
+              float pulse = 1.0 + sin(uTime * 3.5) * 0.06 * (1.0 - uOpen);
+              p.x *= pulse;
+              p.y = -0.2 + (p.y + 0.2) * pulse + uOpen * 0.5;
+              p.z += uOpen * 0.9;
+              alpha *= max(0.0, 1.0 - uOpen * 2.2);
+            }
+
+            // Amplop terurai menjadi partikel berterbangan sebelum kupu-kupu muncul
+            if (uDissolve > 0.0) {
+              float dT = smoothstep(aSeed * 0.35, 0.35 + aSeed * 0.65, uDissolve);
+              vec3 dir = normalize(vec3(p.x * 1.1 + sin(aSeed * 31.4) * 0.6, p.y + 0.65 + cos(aSeed * 27.1) * 0.5, sin(aSeed * 43.2) * 0.9));
+              p += dir * dT * (1.6 + aSeed * 2.1);
+              p.y += dT * dT * 1.1;
+              alpha *= (1.0 - dT);
+            }
+
+            vAlpha = alpha;
+            vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+            gl_PointSize = clamp(aSize * uPixelRatio * (13.0 / max(-mvPos.z, 1.0)), 1.4, 5.2);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            if (vAlpha <= 0.02) discard;
+            float d = length(gl_PointCoord - vec2(0.5));
+            if (d > 0.5) discard;
+            float a = smoothstep(0.5, 0.12, d) * vAlpha;
+            gl_FragColor = vec4(vColor, a);
+          }
+        `,
+        transparent: true,
+        depthWrite: true,
+        depthTest: true,
+        blending: THREE.NormalBlending
+      });
+
+      const pts = new THREE.Points(g, m);
+      envGroup.add(pts);
+      return m;
+    }
+    const envMat = createEnvelopeSystem();
+
+    // --- 3. BUKET LILY PINK 3D (PADAT, TAJAM, TANPA WHITE-OUT) ---
+    function createBouquetSystem() {
+      const pos = [], col = [], sz = [], order = [];
+      const tmp = new THREE.Color();
+
+      // Kertas pembungkus pink pastel berlipat
+      const cPaperDark = new THREE.Color(0xb86b86);
+      const cPaperLight = new THREE.Color(0xf6bfd2);
+      // Pita putih mutiara lembut (cocok & kontras dengan kertas pink)
+      const cRibbon = new THREE.Color(0xe2e8f0);
+      const cRibbonHi = new THREE.Color(0xffffff);
+
+      const layers = [
+        { gap: 0.0, corners: 5, spin: 0.0, hScale: 1.0 },
+        { gap: 0.14, corners: 6, spin: 0.45, hScale: 1.06 }
+      ];
+      for (const layer of layers) {
+        const na = 110, ns = 28;
+        for (let i = 0; i < na; i++) {
+          const a = (i / na) * TAU;
+          const wedge = Math.abs(((a / TAU * layer.corners + layer.spin) % 1 + 1) % 1 * 2 - 1);
+          for (let j = 0; j < ns; j++) {
+            const s = j / (ns - 1);
+            const rTop = 1.62 + layer.gap + 0.34 * Math.pow(wedge, 1.15);
+            const rNeck = 0.56 + layer.gap * 0.18;
+            const rBot = 0.72 + layer.gap * 0.22;
+            const fold = Math.sin(a * layer.corners * 3 + layer.spin) * 0.09 * Math.abs(s - 0.34);
+            // Bentuk pinggang/pegangan di sekitar pita (s ~ 0.34) lalu melebar ke bawah & atas
+            let r;
+            if (s < 0.34) {
+              const t = s / 0.34;
+              r = lerp(rBot, rNeck, smoothstep(0.0, 1.0, t)) + fold * 0.65;
+            } else {
+              const t = (s - 0.34) / 0.66;
+              r = lerp(rNeck, rTop, Math.pow(t, 0.92)) + fold;
+            }
+            // Tinggi atas kertas diturunkan agar bunga lily mekar terbuka dan tidak terhalang
+            const y = lerp(-2.15, 0.36 * layer.hScale, s) + 0.08 * wedge * s;
+            const x = r * Math.sin(a);
+            const z = r * Math.cos(a);
+            const tone = 0.2 + 0.72 * s - 0.18 * (1 - wedge) + (fold * 1.4);
+            tmp.copy(cPaperDark).lerp(cPaperLight, clamp(tone, 0, 1));
+            pos.push(x, y, z);
+            col.push(tmp.r, tmp.g, tmp.b);
+            sz.push(2.15);
+            order.push(0.05 + s * 0.32);
+          }
+        }
+      }
+
+      // Pita pengikat di leher buket
+      for (let i = 0; i < 64; i++) {
+        const a = (i / 64) * TAU;
+        for (let j = 0; j < 8; j++) {
+          const t = j / 7;
+          const y = -1.33 + t * 0.24;
+          const r = 0.625 + Math.sin(t * Math.PI) * 0.04;
+          tmp.copy(cRibbon).lerp(cRibbonHi, Math.sin(t * Math.PI) * 0.85);
+          pos.push(r * Math.sin(a), y, r * Math.cos(a));
+          col.push(tmp.r, tmp.g, tmp.b);
+          sz.push(2.55);
+          order.push(0.22);
+        }
+      }
+
+      // Simpul pita depan (putih satin + ekor pita menjuntai)
+      for (const side of [-1, 1]) {
+        // Loop kiri & kanan simpul
+        for (let i = 0; i < 28; i++) {
+          const t = i / 27;
+          const ang = t * TAU;
+          const lx = side * (0.28 + Math.cos(ang) * 0.24);
+          const ly = -1.2 + Math.sin(ang) * 0.16;
+          const lz = 0.69 + Math.sin(t * Math.PI) * 0.08;
+          tmp.copy(cRibbon).lerp(cRibbonHi, 0.55 + 0.4 * Math.sin(ang));
+          pos.push(lx, ly, lz);
+          col.push(tmp.r, tmp.g, tmp.b);
+          sz.push(2.6);
+          order.push(0.25);
+        }
+        // Ekor pita menjuntai ke bawah
+        for (let i = 0; i <= 20; i++) {
+          const t = i / 20;
+          const tx = side * (0.06 + t * 0.24 + Math.sin(t * 5.0) * 0.03);
+          const ty = -1.26 - t * 0.58;
+          const tz = 0.72 + Math.sin(t * Math.PI) * 0.05;
+          tmp.copy(cRibbon).lerp(cRibbonHi, 0.65 - t * 0.25);
+          pos.push(tx, ty, tz);
+          col.push(tmp.r, tmp.g, tmp.b);
+          sz.push(2.4);
+          order.push(0.27 + t * 0.04);
+        }
+      }
+      // Ikatan tengah simpul
+      for (let i = 0; i < 18; i++) {
+        const t = i / 17;
+        const ny = -1.26 + t * 0.12;
+        for (let j = 0; j < 4; j++) {
+          const nx = ((j / 3) - 0.5) * 0.12;
+          tmp.copy(cRibbonHi);
+          pos.push(nx, ny, 0.73);
+          col.push(tmp.r, tmp.g, tmp.b);
+          sz.push(2.65);
+          order.push(0.25);
+        }
+      }
+
+      // Daun hijau gelap pengisi
+      const cLeafDark = new THREE.Color(0x14532d);
+      const cLeafLight = new THREE.Color(0x228b4e);
+      const leafAngles = [0.2, 0.9, 1.6, 2.3, 3.0, 3.7, 4.4, 5.1, 5.8];
+      for (let k = 0; k < leafAngles.length; k++) {
+        const a = leafAngles[k];
+        const base = new THREE.Vector3(Math.sin(a) * 0.72, 0.25, Math.cos(a) * 0.72);
+        const dir = new THREE.Vector3(Math.sin(a) * 0.82, 0.58, Math.cos(a) * 0.82).normalize();
+        const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+        for (let u = 0; u <= 16; u++) {
+          const su = u / 16;
+          const w = Math.sin(su * Math.PI) * 0.22;
+          for (let v = -4; v <= 4; v++) {
+            const sv = v / 4;
+            const p = base.clone()
+              .addScaledVector(dir, su * 0.95)
+              .addScaledVector(side, sv * w);
+            p.y -= su * su * 0.22;
+            tmp.copy(cLeafDark).lerp(cLeafLight, 0.2 + 0.65 * su - 0.15 * Math.abs(sv));
+            pos.push(p.x, p.y, p.z);
+            col.push(tmp.r, tmp.g, tmp.b);
+            sz.push(2.15);
+            order.push(0.38 + su * 0.12);
+          }
+        }
+      }
+
+      // Fungsi bantu membuat 1 Bunga Lily Pink (6 kelopak melengkung + bintik + benang sari)
+      const cLilyEdge = new THREE.Color(0xfce7f3);
+      const cLilyMid = new THREE.Color(0xf472b6);
+      const cLilyDeep = new THREE.Color(0xbe185d);
+      const cStamen = new THREE.Color(0xfacc15);
+      const cSpot = new THREE.Color(0x831843);
+      const cStemDark = new THREE.Color(0x3a6b35);
+      const cStemLight = new THREE.Color(0x6ca156);
+
+      function addLily(center, normal, scale, ordBase) {
+        const up = normal.clone().normalize();
+        const ref = Math.abs(up.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+        const tangent = new THREE.Vector3().crossVectors(up, ref).normalize();
+        const bitangent = new THREE.Vector3().crossVectors(up, tangent).normalize();
+
+        // Tangkai hijau zaitun alami (dibedakan dari daun) melengkung ke pegangan/pita buket
+        const stemStart = center.clone().addScaledVector(up, -0.06);
+        const stemEnd = new THREE.Vector3(center.x * 0.22, -1.22, center.z * 0.22);
+        const stemMid = stemStart.clone().lerp(stemEnd, 0.5).add(new THREE.Vector3(center.x * 0.14, 0.18, center.z * 0.14));
+        const stemCurve = new THREE.QuadraticBezierCurve3(stemStart, stemMid, stemEnd);
+        for (let i = 0; i <= 26; i++) {
+          const t = i / 26;
+          const sp = stemCurve.getPoint(t);
+          for (let j = 0; j < 4; j++) {
+            const ang = (j / 4) * TAU;
+            const sr = 0.032;
+            tmp.copy(cStemDark).lerp(cStemLight, 0.2 + (1 - t) * 0.55);
+            pos.push(sp.x + Math.cos(ang) * sr, sp.y, sp.z + Math.sin(ang) * sr);
+            col.push(tmp.r, tmp.g, tmp.b);
+            sz.push(2.15);
+            order.push(0.28 + (1 - t) * (ordBase - 0.28));
+          }
+        }
+
+        for (let p = 0; p < 6; p++) {
+          const ang = (p / 6) * TAU + (p % 2) * 0.08;
+          const pDir = tangent.clone().multiplyScalar(Math.cos(ang)).addScaledVector(bitangent, Math.sin(ang));
+          const pSide = new THREE.Vector3().crossVectors(up, pDir).normalize();
+          const outer = p % 2 === 0;
+
+          for (let u = 0; u <= 18; u++) {
+            const su = u / 18;
+            const len = su * scale * (outer ? 1.0 : 0.93);
+            const width = Math.sin(Math.pow(su, 0.72) * Math.PI) * scale * (outer ? 0.34 : 0.30);
+            const lift = Math.sin(su * Math.PI * 0.78) * scale * 0.42 - Math.pow(su, 2.3) * scale * 0.32;
+            for (let v = -5; v <= 5; v++) {
+              const sv = v / 5;
+              const curl = (sv * sv) * 0.06 * scale * Math.sin(su * Math.PI);
+              const pt = center.clone()
+                .addScaledVector(pDir, len)
+                .addScaledVector(pSide, sv * width)
+                .addScaledVector(up, lift - curl);
+              // Gradasi lily pink: dalam gelap -> tengah pink -> campuran pink muda -> tepi putih lembut
+              // Gradasi lily pink: dalam gelap -> tengah pink -> tepi putih lembut
+              const rim = Math.abs(sv);
+              tmp.copy(cLilyDeep).lerp(cLilyMid, smoothstep(0.08, 0.52, su));
+              tmp.lerp(cLilyEdge, smoothstep(0.68, 1.0, rim) * 0.65 + smoothstep(0.75, 1.0, su) * 0.52);
+
+              // Bintik maroon halus di dekat pangkal kelopak
+              if (su > 0.16 && su < 0.55 && rim < 0.65 && ((u * 7 + v * 13 + p * 3) % 11 === 0)) {
+                tmp.lerp(cSpot, 0.78);
+              }
+
+              pos.push(pt.x, pt.y, pt.z);
+              col.push(tmp.r, tmp.g, tmp.b);
+              sz.push(2.25);
+              order.push(ordBase + su * 0.14);
+            }
+          }
+        }
+
+        // 5 Benang sari kuning keemasan di tengah
+        for (let s = 0; s < 5; s++) {
+          const sa = (s / 5) * TAU + 0.3;
+          const sDir = tangent.clone().multiplyScalar(Math.cos(sa)).addScaledVector(bitangent, Math.sin(sa));
+          for (let i = 1; i <= 7; i++) {
+            const t = i / 7;
+            const pt = center.clone()
+              .addScaledVector(up, t * scale * 0.56)
+              .addScaledVector(sDir, t * scale * 0.19);
+            tmp.copy(i === 7 ? cStamen : cLilyEdge);
+            pos.push(pt.x, pt.y, pt.z);
+            col.push(tmp.r, tmp.g, tmp.b);
+            sz.push(i === 7 ? 3.2 : 1.7);
+            order.push(ordBase + 0.12);
+          }
+        }
+      }
+
+      // 5 Bunga Lily Pink utama
+      addLily(new THREE.Vector3(0.0, 0.92, 0.25), new THREE.Vector3(0.0, 0.85, 0.52), 0.92, 0.52);
+      addLily(new THREE.Vector3(-0.78, 0.62, 0.36), new THREE.Vector3(-0.55, 0.72, 0.42), 0.76, 0.62);
+      addLily(new THREE.Vector3(0.76, 0.66, 0.30), new THREE.Vector3(0.58, 0.70, 0.40), 0.78, 0.68);
+      addLily(new THREE.Vector3(-0.42, 0.98, -0.45), new THREE.Vector3(-0.28, 0.92, -0.25), 0.72, 0.74);
+      addLily(new THREE.Vector3(0.45, 0.94, -0.48), new THREE.Vector3(0.32, 0.90, -0.28), 0.74, 0.80);
+
+      // Mawar pink mini pengisi di celah buket
+      const cRoseDark = new THREE.Color(0xbe185d);
+      const cRoseLight = new THREE.Color(0xfbcfe8);
+      const miniCenters = [
+        new THREE.Vector3(0.0, 0.42, 0.75),
+        new THREE.Vector3(-0.55, 0.36, 0.68),
+        new THREE.Vector3(0.56, 0.38, 0.65),
+        new THREE.Vector3(0.0, 1.05, -0.58)
+      ];
+      miniCenters.forEach((mc, idx) => {
+        for (let i = 0; i < 65; i++) {
+          const t = i / 65;
+          const a = i * 2.39996;
+          const r = Math.sqrt(t) * 0.25;
+          const h = (1 - t) * 0.14;
+          tmp.copy(cRoseDark).lerp(cRoseLight, t);
+          pos.push(mc.x + Math.cos(a) * r, mc.y + h, mc.z + Math.sin(a) * r);
+          col.push(tmp.r, tmp.g, tmp.b);
+          sz.push(2.15);
+          order.push(0.48 + idx * 0.04);
+        }
+      });
+
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+      g.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array(col), 3));
+      g.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(sz), 1));
+      g.setAttribute('aOrder', new THREE.BufferAttribute(new Float32Array(order), 1));
+
+      const m = new THREE.ShaderMaterial({
+        uniforms: { uPixelRatio: { value: dpr }, uProgress: { value: 0 } },
+        vertexShader: `
+          attribute vec3 aColor;
+          attribute float aSize;
+          attribute float aOrder;
+          uniform float uPixelRatio;
+          uniform float uProgress;
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            float localT = smoothstep(aOrder - 0.14, aOrder + 0.06, uProgress);
+            vec3 p = mix(vec3(0.0, -1.65, 0.0), position, localT);
+            vColor = aColor;
+            vAlpha = (uProgress <= 0.001) ? 0.0 : smoothstep(0.0, 0.28, localT);
+            vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+            gl_PointSize = clamp(aSize * uPixelRatio * (12.0 / max(-mvPos.z, 1.0)), 1.3, 4.6);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            if (vAlpha <= 0.02) discard;
+            float d = length(gl_PointCoord - vec2(0.5));
+            if (d > 0.5) discard;
+            float edge = smoothstep(0.5, 0.14, d);
+            gl_FragColor = vec4(vColor, edge * vAlpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: true,
+        depthTest: true,
+        blending: THREE.NormalBlending
+      });
+
+      const pts = new THREE.Points(g, m);
+      bouquetGroup.add(pts);
+      return m;
+    }
+    const bouquetMat = createBouquetSystem();
+
+    // --- 4. SATU KUPU-KUPU BLUE MORPHO REALISTIS ---
+    function createBlueButterfly() {
+      const wingLPos = [], wingLCol = [], wingLSz = [];
+      const wingRPos = [], wingRCol = [], wingRSz = [];
+      const bodyPos = [], bodyCol = [], bodySz = [];
+
+      const cBrightCyan = new THREE.Color(0x38bdf8);
+      const cMorphoBlue = new THREE.Color(0x0284c7);
+      const cDeepBlue = new THREE.Color(0x1d4ed8);
+      const cEdgeBlack = new THREE.Color(0x070c16);
+      const cSpotWhite = new THREE.Color(0xe0f2fe);
+      const cBody = new THREE.Color(0x0f172a);
+      const tmp = new THREE.Color();
+
+      // Badan ramping (toraks & abdomen)
+      for (let i = 0; i <= 28; i++) {
+        const t = i / 28;
+        const y = (t - 0.5) * 0.34;
+        const radius = Math.sin(t * Math.PI) * 0.019;
+        for (let j = 0; j < 4; j++) {
+          const ang = (j / 4) * TAU;
+          bodyPos.push(Math.cos(ang) * radius, y, Math.sin(ang) * radius);
+          bodyCol.push(cBody.r, cBody.g, cBody.b);
+          bodySz.push(2.4);
+        }
+      }
+      // Kepala kecil
+      bodyPos.push(0, 0.19, 0.008);
+      bodyCol.push(cBody.r, cBody.g, cBody.b);
+      bodySz.push(3.4);
+
+      // 2 Antena melengkung tipis
+      for (const side of [-1, 1]) {
+        for (let i = 1; i <= 12; i++) {
+          const t = i / 12;
+          const ax = side * (0.014 + Math.pow(t, 1.35) * 0.095);
+          const ay = 0.20 + t * 0.14;
+          const az = t * 0.04;
+          bodyPos.push(ax, ay, az);
+          bodyCol.push(cEdgeBlack.r, cEdgeBlack.g, cEdgeBlack.b);
+          bodySz.push(i === 12 ? 2.5 : 1.5);
+        }
+      }
+
+      // Sayap Kiri & Kanan (Forewing + Hindwing terpisah realistis)
+      for (const side of [-1, 1]) {
+        const pArr = side < 0 ? wingLPos : wingRPos;
+        const cArr = side < 0 ? wingLCol : wingRCol;
+        const sArr = side < 0 ? wingLSz : wingRSz;
+
+        // 1. Sayap Atas (Forewing) - meruncing elegan di ujung atas
+        for (let u = 0; u <= 32; u++) {
+          const su = u / 32;
+          const span = su * 0.48;
+          const topY = 0.05 + Math.pow(su, 0.68) * 0.32 - Math.pow(su, 3.2) * 0.06;
+          const botY = -0.01 - Math.sin(su * Math.PI) * 0.06 + su * 0.05;
+          for (let v = 0; v <= 20; v++) {
+            const sv = v / 20;
+            const y = lerp(botY, topY, sv);
+            const x = side * (0.016 + span * (0.76 + 0.24 * sv));
+            const z = Math.sin(su * Math.PI) * 0.018;
+
+            const onOuterEdge = su > 0.85 || sv > 0.90 || (sv < 0.08 && su > 0.35);
+            if (onOuterEdge) {
+              const isDot = su > 0.88 && su < 0.95 && ((Math.floor(sv * 15) % 3) === 0);
+              tmp.copy(isDot ? cSpotWhite : cEdgeBlack);
+            } else {
+              const vein = Math.abs(Math.sin((sv - 0.1) * 18.0 - su * 3.5)) < 0.065;
+              tmp.copy(cMorphoBlue).lerp(cBrightCyan, (1.0 - su) * 0.5 + (1.0 - Math.abs(sv - 0.5)) * 0.25);
+              if (su > 0.62) tmp.lerp(cDeepBlue, (su - 0.62) * 2.1);
+              if (vein) tmp.lerp(cEdgeBlack, 0.55);
+            }
+
+            pArr.push(x, y, z);
+            cArr.push(tmp.r, tmp.g, tmp.b);
+            sArr.push(onOuterEdge ? 2.1 : 1.95);
+          }
+        }
+
+        // 2. Sayap Bawah (Hindwing) - membulat dengan ekor kecil halus
+        for (let u = 0; u <= 24; u++) {
+          const su = u / 24;
+          const span = su * 0.34;
+          const topY = -0.015 - su * 0.025;
+          const botY = -0.04 - Math.sin(su * Math.PI * 0.86) * 0.29;
+          for (let v = 0; v <= 16; v++) {
+            const sv = v / 16;
+            const y = lerp(botY, topY, sv);
+            const x = side * (0.014 + span * (0.62 + 0.38 * sv));
+            const z = -0.01 + Math.sin(su * Math.PI) * 0.012;
+
+            const onOuterEdge = su > 0.83 || sv < 0.12;
+            if (onOuterEdge) {
+              const isDot = sv < 0.11 && su > 0.25 && su < 0.82 && ((Math.floor(su * 12) % 3) === 0);
+              tmp.copy(isDot ? cSpotWhite : cEdgeBlack);
+            } else {
+              const vein = Math.abs(Math.sin(sv * 15.0 + su * 2.8)) < 0.065;
+              tmp.copy(cMorphoBlue).lerp(cBrightCyan, (1.0 - su) * 0.38);
+              if (su > 0.58) tmp.lerp(cDeepBlue, (su - 0.58) * 1.8);
+              if (vein) tmp.lerp(cEdgeBlack, 0.5);
+            }
+
+            pArr.push(x, y, z);
+            cArr.push(tmp.r, tmp.g, tmp.b);
+            sArr.push(onOuterEdge ? 2.05 : 1.9);
+          }
+        }
+      }
+
+      const makePoints = (p, c, s, isBody = false) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3));
+        g.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array(c), 3));
+        g.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(s), 1));
+        const m = new THREE.ShaderMaterial({
+          uniforms: { uPixelRatio: { value: dpr }, uOpacity: { value: 0 } },
+          vertexShader: `
+            attribute vec3 aColor;
+            attribute float aSize;
+            uniform float uPixelRatio;
+            varying vec3 vColor;
+            void main() {
+              vColor = aColor;
+              vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+              gl_PointSize = clamp(aSize * uPixelRatio * (10.5 / max(-mvPos.z, 1.0)), 1.3, ${isBody ? '4.8' : '4.2'});
+              gl_Position = projectionMatrix * mvPos;
+            }
+          `,
+          fragmentShader: `
+            uniform float uOpacity;
+            varying vec3 vColor;
+            void main() {
+              if (uOpacity <= 0.05) discard;
+              float d = length(gl_PointCoord - vec2(0.5));
+              if (d > 0.5) discard;
+              float edge = smoothstep(0.5, 0.16, d);
+              gl_FragColor = vec4(vColor, edge * uOpacity);
+            }
+          `,
+          transparent: true,
+          depthWrite: true,
+          depthTest: true,
+          blending: THREE.NormalBlending
+        });
+        return new THREE.Points(g, m);
+      };
+
+      const wingL = makePoints(wingLPos, wingLCol, wingLSz);
+      const wingR = makePoints(wingRPos, wingRCol, wingRSz);
+      const body = makePoints(bodyPos, bodyCol, bodySz, true);
+
+      // Glow lembut di belakang kupu-kupu (aktif saat terbang membentuk buket)
+      const glowCanvas = document.createElement('canvas');
+      glowCanvas.width = 128;
+      glowCanvas.height = 128;
+      const gCtx = glowCanvas.getContext('2d');
+      const grad = gCtx.createRadialGradient(64, 64, 4, 64, 64, 64);
+      grad.addColorStop(0.0, 'rgba(56, 189, 248, 0.55)');
+      grad.addColorStop(0.35, 'rgba(59, 130, 246, 0.25)');
+      grad.addColorStop(0.7, 'rgba(192, 132, 252, 0.08)');
+      grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+      gCtx.fillStyle = grad;
+      gCtx.fillRect(0, 0, 128, 128);
+      const glowTex = new THREE.CanvasTexture(glowCanvas);
+      const glowMat = new THREE.SpriteMaterial({
+        map: glowTex,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        opacity: 0
+      });
+      const glow = new THREE.Sprite(glowMat);
+      glow.scale.set(1.35, 1.35, 1);
+
+      butterflyGroup.add(glow, body, wingL, wingR);
+      return { wingL, wingR, body, glow };
+    }
+    const butterfly = createBlueButterfly();
+
+    // --- 5. STATE ANIMASI ---
+    const msgBox = document.getElementById('message-box');
+    const hintBox = document.getElementById('hint-box');
+    const btnReplay = document.getElementById('btn-replay');
+    const btnPause = document.getElementById('btn-pause');
+    const labelPause = document.getElementById('label-pause');
+    const iconPause = document.getElementById('icon-pause');
+
+    let isPaused = false;
+    let phase = 'sealed'; // sealed -> opening -> dissolving -> blooming -> done
+    let stateTime = 0;
+    let globalTime = 0;
+    let lastStamp = performance.now();
+    bouquetGroup.visible = false;
+
+    function resetAnimation() {
+      phase = 'sealed';
+      stateTime = 0;
+      bouquetGroup.visible = false;
+      envMat.uniforms.uOpen.value = 0;
+      envMat.uniforms.uFade.value = 1;
+      envMat.uniforms.uDissolve.value = 0;
+      bouquetMat.uniforms.uProgress.value = 0;
+      butterfly.wingL.material.uniforms.uOpacity.value = 0;
+      butterfly.wingR.material.uniforms.uOpacity.value = 0;
+      butterfly.body.material.uniforms.uOpacity.value = 0;
+      butterfly.glow.material.opacity = 0;
+      controls.autoRotate = false;
+      camera.position.set(0, 1.35, 9.2);
+      controls.target.set(0, -0.1, 0);
+      controls.update();
+
+      msgBox.classList.add('opacity-0', '-translate-y-2');
+      hintBox.classList.remove('opacity-0', 'scale-95');
+      hintBox.classList.add('opacity-100');
+    }
+
+    function openEnvelope() {
+      if (phase === 'sealed') {
+        phase = 'opening';
+        stateTime = 0;
+        hintBox.classList.remove('opacity-100');
+        hintBox.classList.add('opacity-0', 'scale-95');
+      }
+    }
+
+    container.addEventListener('click', openEnvelope);
+    container.addEventListener('touchstart', openEnvelope, { passive: true });
+    btnReplay.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetAnimation();
+    });
+    btnPause.addEventListener('click', (e) => {
+      e.stopPropagation();
+      isPaused = !isPaused;
+      labelPause.textContent = isPaused ? 'Play' : 'Pause';
+      iconPause.innerHTML = isPaused
+        ? '<polygon points="5 3 19 12 5 21 5 3"/>'
+        : '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+    });
+
+    // --- 6. ANIMATION LOOP ---
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min((now - lastStamp) * 0.001, 0.05);
+      lastStamp = now;
+
+      if (!isPaused) {
+        globalTime += dt;
+        stateTime += dt;
+        starMat.uniforms.uTime.value = globalTime;
+        envMat.uniforms.uTime.value = globalTime;
+
+        if (phase === 'sealed') {
+          envGroup.position.y = Math.sin(globalTime * 1.6) * 0.06;
+          if (stateTime > 2.4) openEnvelope();
+        } else if (phase === 'opening') {
+          const openProgress = clamp(stateTime / 1.35, 0, 1);
+          envMat.uniforms.uOpen.value = smoothstep(0.0, 1.0, openProgress);
+
+          if (openProgress >= 1) {
+            phase = 'dissolving';
+            stateTime = 0;
+          }
+        } else if (phase === 'dissolving') {
+          const disT = clamp(stateTime / 1.5, 0, 1);
+          envMat.uniforms.uDissolve.value = disT;
+          envMat.uniforms.uFade.value = 1.0 - smoothstep(0.7, 1.0, disT);
+
+          // Baru setelah amplop terurai penuh, kupu-kupu muncul
+          if (disT >= 1) {
+            phase = 'blooming';
+            stateTime = 0;
+            bouquetGroup.visible = true;
+          }
+        } else if (phase === 'blooming') {
+          const bloomT = clamp(stateTime / 4.2, 0, 1);
+          bouquetMat.uniforms.uProgress.value = bloomT;
+
+          // Kupu-kupu muncul halus lalu spiral ke atas membentuk buket
+          const bfOp = smoothstep(0.0, 0.12, bloomT);
+          const spiralAng = bloomT * TAU * 1.85;
+          const rad = lerp(0.55, 2.05, Math.sin(bloomT * Math.PI * 0.88)) * (1 - bloomT * 0.25);
+          const bx = Math.sin(spiralAng) * rad;
+          const bz = Math.cos(spiralAng) * rad;
+          const by = lerp(-1.25, 1.48, bloomT);
+
+          butterflyGroup.position.set(bx, by, bz);
+          butterflyGroup.rotation.y = spiralAng + Math.PI * 0.5;
+          butterflyGroup.rotation.x = 0.28;
+          const flap = Math.sin(globalTime * 15.0) * 0.95;
+          butterfly.wingL.rotation.y = flap;
+          butterfly.wingR.rotation.y = -flap;
+          butterfly.wingL.material.uniforms.uOpacity.value = bfOp;
+          butterfly.wingR.material.uniforms.uOpacity.value = bfOp;
+          butterfly.body.material.uniforms.uOpacity.value = bfOp;
+          butterfly.glow.material.opacity = bfOp * (0.65 + 0.25 * Math.sin(globalTime * 10.0));
+          butterfly.glow.scale.setScalar(1.35 + 0.22 * Math.sin(globalTime * 10.0));
+
+          if (bloomT >= 1) {
+            phase = 'done';
+            stateTime = 0;
+            controls.autoRotate = true;
+            msgBox.classList.remove('opacity-0', '-translate-y-2');
+          }
+        } else if (phase === 'done') {
+          // Kupu-kupu melayang lembut di samping kanan atas buket (tidak menutupi teks)
+          const hover = Math.sin(globalTime * 2.1) * 0.08;
+          const orbit = globalTime * 0.42;
+          butterflyGroup.position.set(
+            1.15 + Math.cos(orbit) * 0.45,
+            1.28 + hover,
+            0.45 + Math.sin(orbit) * 0.45
+          );
+          butterflyGroup.rotation.y = -orbit + Math.PI * 0.5;
+          butterflyGroup.rotation.x = 0.25;
+          const flap = Math.sin(globalTime * 11.5) * 0.85;
+          butterfly.wingL.rotation.y = flap;
+          butterfly.wingR.rotation.y = -flap;
+          // Meredupkan glow perlahan agar tetap rapi saat sudah selesai
+          butterfly.glow.material.opacity = lerp(butterfly.glow.material.opacity, 0.22, dt * 2.5);
+          butterfly.glow.scale.setScalar(1.1);
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(w, h);
+      starMat.uniforms.uPixelRatio.value = ratio;
+      envMat.uniforms.uPixelRatio.value = ratio;
+      bouquetMat.uniforms.uPixelRatio.value = ratio;
+      butterfly.wingL.material.uniforms.uPixelRatio.value = ratio;
+      butterfly.wingR.material.uniforms.uPixelRatio.value = ratio;
+      butterfly.body.material.uniforms.uPixelRatio.value = ratio;
+    });
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
